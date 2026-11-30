@@ -46,13 +46,15 @@ The 25% Contributor Pool is allocated monthly using a weighted scoring formula:
 contributor_share = (contributor_score / total_score) * pool_amount
 ```
 
-**Contributor score inputs:**
+**Contributor score inputs (Phase 1 Unified Scorecard):**
 
-- Merged PRs (weighted by complexity label: `small=1`, `medium=3`, `large=10`)
-- Issue reports with reproduction steps (`+2` each)
+- Merged PRs (weighted by complexity label: `small=1`, `medium=3`, `large=5`)
+- Issue resolution / triage (`+1` each with substantive discussion)
 - Reviewed PRs with substantive feedback (`+1` each)
 - Documentation contributions (`+1` per merged doc page)
 - Dependency maintenance (automated, `+0.5` per upstream patch applied)
+
+*Note:* Phase 1 uses the unified Phase 1 scoring table defined in [CONTRIBUTING.md](../../../CONTRIBUTING.md). Later-stage scoring variants or multipliers are maintained as proposals.
 
 Scores are computed from GitHub events via a GitHub Action, published to IPFS, and used as input to the Drips allocation contract.
 
@@ -96,11 +98,70 @@ Scores are computed from GitHub events via a GitHub Action, published to IPFS, a
 ### Phase 1 — Manual (Month 0–3)
 
 - Open Collective fiscal host active
-- Contributions tracked manually in `CONTRIBUTORS.md`
+- Contributions tracked manually and reconciled monthly
 - Monthly maintainer review allocates pool share
 - No automation; relies on trust and transparency
 
 **Exit criteria:** >5 external contributors, >$500/mo flowing through the pool
+
+---
+
+## Monthly Allocation Example & Reconciliation Template
+
+### Fictional Month Walkthrough (Event Ledger & Allocations)
+
+To demonstrate how allocations work in practice, let's walk through one fictional month with an illustrative **$100 pool** and the following event ledger:
+
+1. **Large PR (#42 - Core feature implementation):** Earns **5 points**.
+2. **Documentation Page (`docs/guides/new-feature.md` merged):** Earns **1 point**.
+3. **Resolved Issue (#38 - Bug triage and fix confirmation):** Earns **1 point**.
+4. **Substantive PR Review (Review on #40):** Earns **1 point**.
+
+> *Treatment note:* A documentation PR that also resolves a linked issue earns credit under both categories (1 point for the documentation page and 1 point for the resolved issue), as they represent distinct contributions.
+
+#### Point Totals and Pool Distribution
+- **Total Points Earned:** $5 + 1 + 1 + 1 = 8$ points.
+- **Pool Value:** $100.00.
+- **Value per Point:** $\$100.00 / 8 = \$12.50$ per point.
+
+#### Allocations (in whole cents):
+- **Large PR Contributor:** 5 pts × $12.50 = **$62.50**
+- **Documentation Contributor:** 1 pt × $12.50 = **$12.50**
+- **Issue Resolver:** 1 pt × $12.50 = **$12.50**
+- **Reviewer:** 1 pt × $12.50 = **$12.50**
+- **Total Allocated:** $62.50 + $12.50 + $12.50 + $12.50 = $100.00.
+
+#### Handling Rounding Ties & Zero Points
+- **Rounding Ties:** If point values result in fractions of a cent (e.g., dividing by 3 contributors resulting in recurring decimals), any fractional remainder in whole cents is awarded to the contributor with the highest point total for the month to ensure exactly 100% of the pool ($100.00) is distributed without leftover fractions.
+- **Zero Eligible Points:** In a month with zero eligible points (total points = 0), the entire monthly pool amount **carries forward** to the next month's allocation pool.
+
+---
+
+### Monthly Reconciliation Template
+
+Maintainers can copy and adapt this template for monthly distributions:
+
+```markdown
+# Monthly Revenue Pool Reconciliation — [Month, Year]
+
+- **Total Revenue Pool:** $[Amount]
+- **Total Eligible Points:** [Total]
+- **Value per Point:** $[Amount]
+- **Unallocated Carry-forward from Previous Month:** $[Amount]
+
+## Contributor Ledger
+
+| Contributor | GitHub Handle | Events / PR Links | Score Reasons | Points | Entitlement ($) | Correction / Notes |
+|-------------|---------------|-------------------|---------------|--------|-----------------|--------------------|
+| @alice      | @alice-dev    | [#42](https://github.com/nick-transition/fitapp/pull/42) | Large PR | 5 | $62.50 | None |
+| @bob        | @bob-docs     | [#45](https://github.com/nick-transition/fitapp/pull/45) | Doc page + Issue #38 | 2 | $25.00 | None |
+| @charlie    | @charlie-rev  | [#40 review](https://github.com/nick-transition/fitapp/pull/40) | Substantive review | 1 | $12.50 | None |
+
+## Summary
+- **Total Distributed:** $[Amount]
+- **Carried Forward to Next Month:** $[Amount] (if zero points or remainder)
+- **Maintainer Sign-off:** @[Maintainer Handle] on [Date]
+```
 
 ### Phase 2 — GitHub Automation (Month 3–6)
 
