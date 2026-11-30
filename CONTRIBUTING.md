@@ -8,18 +8,20 @@ Select roadmap items have fixed-dollar bounties paid via a one-time [GitHub Spon
 
 Browse open bounties: [issues labeled `bounty`](https://github.com/nick-transition/fitapp/issues?q=is%3Aissue+label%3Abounty).
 
-## How Contributors Earn
+## How Contributors Earn (Phase 1 Scorecard)
 
-FitApp allocates 25% of subscription revenue to the contributor pool. Contributions are scored based on:
+FitApp allocates 25% of subscription revenue to the contributor pool. Contributions are scored using the unified Phase 1 scoring table:
 
-| Contribution | Points |
-|---|---|
-| Small PR (< 50 lines) | 1 |
-| Medium PR (50-200 lines) | 3 |
-| Large PR (200+ lines) | 5 |
-| Issue resolved | 2 |
-| Code review | 1 |
-| Documentation | 2 |
+| Contribution Type | Points | Notes / Policy |
+|-------------------|--------|----------------|
+| Large PR (200+ lines / new feature, major refactor) | 5 | Requires maintainer review and approval |
+| Medium PR (50–200 lines) | 3 | Standard feature or bug fix |
+| Small PR (< 50 lines / bug fix, minor improvement) | 1 | Small targeted fix |
+| Documentation page (merged) | 1 | Per merged markdown/guide page (marked as proposal/Phase 1 standard) |
+| Issue resolved | 1 | Per closed issue with substantive discussion |
+| Code review | 1 | Per detailed code review |
+
+> **Note on overlapping credit:** Each distinct contribution earns credit under its appropriate category. For example, a documentation PR that also resolves a linked issue receives credit for both the documentation page (1 pt) and the resolved issue (1 pt). Later-stage scoring ideas (such as tiered multipliers or automated metrics) are maintained as proposals in the `docs/proposals/` directory.
 
 Payouts are calculated monthly based on your share of total points.
 
