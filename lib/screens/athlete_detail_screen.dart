@@ -4,6 +4,7 @@ import '../models/workout_program.dart';
 import '../models/workout.dart';
 import '../models/workout_session.dart';
 import '../models/workout_plan.dart';
+import '../utils/coach_calendar_sessions.dart';
 import '../widgets/workout_card.dart';
 import '../widgets/plan_card.dart';
 import '../widgets/session_card.dart';
@@ -300,63 +301,97 @@ class _AthleteCalendarTabState extends State<_AthleteCalendarTab> {
 
   @override
   Widget build(BuildContext context) {
+    final sessionsCollection = FirebaseFirestore.instance
+        .collection('users')
+        .doc(widget.athleteUid)
+        .collection('sessions');
+
+    // Scheduled workouts for the displayed month. Rebuilt (and therefore
+    // re-queried) whenever _focusedMonth changes on month navigation.
+    // A scheduled-only workout has no startedAt, so the startedAt query
+    // below excludes it in Firestore; this range query is what makes it
+    // visible to the coach, on the same date the athlete sees.
+    final scheduledRange =
+        CoachCalendarSessions.scheduledRangeForMonth(_focusedMonth);
+
     return StreamBuilder<QuerySnapshot>(
-      stream: FirebaseFirestore.instance
-          .collection('users')
-          .doc(widget.athleteUid)
-          .collection('sessions')
+      stream: sessionsCollection
           .orderBy('startedAt', descending: true)
           .limit(200)
           .snapshots(),
-      builder: (context, snapshot) {
-        if (snapshot.hasError) {
-          return Center(child: Text('Error: ${snapshot.error}'));
+      builder: (context, startedSnapshot) {
+        if (startedSnapshot.hasError) {
+          return Center(child: Text('Error: ${startedSnapshot.error}'));
         }
-        if (snapshot.connectionState == ConnectionState.waiting) {
+        if (startedSnapshot.connectionState == ConnectionState.waiting) {
           return const Center(child: CircularProgressIndicator());
         }
 
-        final docs = snapshot.data?.docs ?? [];
-        final sessions = docs.map((doc) {
-          return WorkoutSession.fromMap(
-            doc.id,
-            doc.data() as Map<String, dynamic>,
-          );
-        }).toList();
+        return StreamBuilder<QuerySnapshot>(
+          stream: sessionsCollection
+              .where('scheduledAt',
+                  isGreaterThanOrEqualTo:
+                      Timestamp.fromDate(scheduledRange.start))
+              .where('scheduledAt',
+                  isLessThan: Timestamp.fromDate(scheduledRange.end))
+              .snapshots(),
+          builder: (context, scheduledSnapshot) {
+            if (scheduledSnapshot.hasError) {
+              return Center(child: Text('Error: ${scheduledSnapshot.error}'));
+            }
+            if (scheduledSnapshot.connectionState ==
+                ConnectionState.waiting) {
+              return const Center(child: CircularProgressIndicator());
+            }
 
-        // Group sessions by calendar date
-        final sessionsByDate = <DateTime, List<WorkoutSession>>{};
-        for (final session in sessions) {
-          final date = session.calendarDate;
-          if (date == null) continue;
-          final key = DateTime(date.year, date.month, date.day);
-          sessionsByDate.putIfAbsent(key, () => []).add(session);
-        }
+            List<WorkoutSession> toSessions(QuerySnapshot? snapshot) {
+              return (snapshot?.docs ?? []).map((doc) {
+                return WorkoutSession.fromMap(
+                  doc.id,
+                  doc.data() as Map<String, dynamic>,
+                );
+              }).toList();
+            }
 
-        // Sessions for selected date
-        final selectedSessions = sessionsByDate[_selectedDate] ?? [];
+            // Merge by document ID so a workout with both timestamps,
+            // returned by both queries, appears exactly once.
+            final sessions = CoachCalendarSessions.mergeById(
+              toSessions(startedSnapshot.data),
+              toSessions(scheduledSnapshot.data),
+            );
 
-        return Column(
-          children: [
-            _MonthHeader(
-              month: _focusedMonth,
-              onPrevious: () => _changeMonth(-1),
-              onNext: () => _changeMonth(1),
-            ),
-            _CalendarGrid(
-              month: _focusedMonth,
-              selectedDate: _selectedDate,
-              sessionsByDate: sessionsByDate,
-              onDateSelected: (date) => setState(() => _selectedDate = date),
-            ),
-            const Divider(height: 1),
-            Expanded(
-              child: _CalendarDayList(
-                sessions: selectedSessions,
-                athleteUid: widget.athleteUid,
-              ),
-            ),
-          ],
+            // Group sessions by calendar date (scheduledAt ?? startedAt),
+            // matching the athlete's calendar.
+            final sessionsByDate =
+                CoachCalendarSessions.groupByCalendarDate(sessions);
+
+            // Sessions for selected date
+            final selectedSessions = sessionsByDate[_selectedDate] ?? [];
+
+            return Column(
+              children: [
+                _MonthHeader(
+                  month: _focusedMonth,
+                  onPrevious: () => _changeMonth(-1),
+                  onNext: () => _changeMonth(1),
+                ),
+                _CalendarGrid(
+                  month: _focusedMonth,
+                  selectedDate: _selectedDate,
+                  sessionsByDate: sessionsByDate,
+                  onDateSelected: (date) =>
+                      setState(() => _selectedDate = date),
+                ),
+                const Divider(height: 1),
+                Expanded(
+                  child: _CalendarDayList(
+                    sessions: selectedSessions,
+                    athleteUid: widget.athleteUid,
+                  ),
+                ),
+              ],
+            );
+          },
         );
       },
     );
