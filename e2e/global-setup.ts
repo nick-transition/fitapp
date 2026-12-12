@@ -1,5 +1,5 @@
-import { execSync } from 'node:child_process';
 import * as path from 'node:path';
+import { runSeed } from './seed';
 
 // Resets the Firebase emulators to a known state before every Playwright run
 // so tests never depend on leftover data from a previous run or manual poking.
@@ -35,8 +35,7 @@ export default async function globalSetup() {
     'Auth emulator',
   );
 
-  execSync(`node ${path.join(__dirname, '..', 'scripts', 'seed_emulator.js')}`, {
-    stdio: 'inherit',
+  runSeed(path.join(__dirname, '..', 'scripts', 'seed_emulator.js'), {
     env: {
       ...process.env,
       FIRESTORE_EMULATOR_HOST: FIRESTORE_HOST,
