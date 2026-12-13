@@ -9,6 +9,11 @@ function textResult(data: unknown, isError = false) {
   };
 }
 
+function matchesExerciseName(entryData: FirebaseFirestore.DocumentData, nameLower: string): boolean {
+  const entryName = entryData.exerciseName;
+  return typeof entryName === 'string' && entryName.toLowerCase().includes(nameLower);
+}
+
 export const sessionToolDefinitions: Tool[] = [
   {
     name: 'log_session',
@@ -204,7 +209,7 @@ export const sessionToolDefinitions: Tool[] = [
   },
   {
     name: 'query_exercise_history',
-    description: 'Queries workout history for a specific exercise. Answers questions like "what did I squat last lower body day?" or "show me my bench press progress".',
+    description: 'Queries workout history for a specific exercise. Answers questions like "what did I squat last lower body day?" or "show me my bench press progress". Each session returns the first matching entry\'s sets and notes. When a session has multiple matching entries (e.g. a warm-up and a working set logged separately), matchingEntries lists every matching entry with its name, sets and optional notes - including the first match.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -223,9 +228,9 @@ export const sessionToolDefinitions: Tool[] = [
 export async function handleSessionTool(
   name: string,
   args: Record<string, unknown>,
-  userId: string
+  userId: string,
+  db: FirebaseFirestore.Firestore = admin.firestore()
 ): Promise<{ content: Array<{ type: 'text'; text: string }>; isError?: boolean }> {
-  const db = admin.firestore();
   const sessionsRef = db.collection(`users/${userId}/sessions`);
 
   try {
@@ -445,6 +450,11 @@ export async function handleSessionTool(
           dayName: string | null;
           sets: Array<{ reps: number; weight?: number }>;
           notes?: string;
+          matchingEntries?: Array<{
+            exerciseName: string;
+            sets: Array<{ reps: number; weight?: number }>;
+            notes?: string;
+          }>;
         }> = [];
 
         for (const sessionDoc of sessionSnap.docs) {
@@ -455,21 +465,29 @@ export async function handleSessionTool(
           if (filterPlan && !(sd.planName as string | undefined)?.toLowerCase().includes(filterPlan.toLowerCase())) continue;
 
           const entriesSnap = await sessionDoc.ref.collection('entries').get();
-          const matchingEntry = entriesSnap.docs.find(
-            e => (e.data().exerciseName as string).toLowerCase().includes(nameLower)
-          );
+          const matchingEntryData = entriesSnap.docs
+            .map(e => e.data())
+            .filter(ed => matchesExerciseName(ed, nameLower));
 
-          if (matchingEntry) {
-            const ed = matchingEntry.data();
+          if (matchingEntryData.length > 0) {
+            const first = matchingEntryData[0];
             const date = sd.completedAt?.toDate?.()?.toISOString() ?? sd.startedAt?.toDate?.()?.toISOString() ?? null;
-            results.push({
+            const result: (typeof results)[number] = {
               sessionId: sessionDoc.id,
               date,
               planName: sd.planName ?? null,
               dayName: sd.dayName ?? null,
-              sets: ed.sets,
-              ...(ed.notes ? { notes: ed.notes as string } : {}),
-            });
+              sets: first.sets,
+              ...(first.notes ? { notes: first.notes as string } : {}),
+            };
+            if (matchingEntryData.length > 1) {
+              result.matchingEntries = matchingEntryData.map(ed => ({
+                exerciseName: ed.exerciseName as string,
+                sets: ed.sets,
+                ...(ed.notes ? { notes: ed.notes as string } : {}),
+              }));
+            }
+            results.push(result);
           }
         }
 
