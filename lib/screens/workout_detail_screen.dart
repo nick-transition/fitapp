@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../models/workout.dart';
+import '../utils/workout_outline.dart';
 import '../widgets/video_player.dart';
 import 'workout_edit_screen.dart';
 import 'session_edit_screen.dart';
@@ -22,7 +24,12 @@ class WorkoutDetailScreen extends StatelessWidget {
       appBar: AppBar(
         title: Text(workout.name),
         actions: [
-          if (!readOnly)
+          if (!readOnly) ...[
+            IconButton(
+              icon: const Icon(Icons.copy_outlined),
+              tooltip: 'Copy workout',
+              onPressed: () => _showOutlinePreview(context, workout),
+            ),
             IconButton(
               icon: const Icon(Icons.edit_outlined),
               tooltip: 'Edit workout',
@@ -32,6 +39,7 @@ class WorkoutDetailScreen extends StatelessWidget {
                 );
               },
             ),
+          ],
         ],
       ),
       body: ListView(
@@ -145,6 +153,48 @@ class WorkoutDetailScreen extends StatelessWidget {
               ),
             );
           }),
+        ],
+      ),
+    );
+  }
+
+  /// Shows a scrollable plain-text preview of the workout outline with
+  /// Cancel and Copy. The clipboard is written only after the user
+  /// confirms by tapping Copy; the preview stays open if copying fails.
+  Future<void> _showOutlinePreview(
+    BuildContext context,
+    Workout workout,
+  ) async {
+    final outline = formatWorkoutOutline(workout);
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Workout outline'),
+        content: SingleChildScrollView(
+          child: Text(outline),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () async {
+              try {
+                await Clipboard.setData(ClipboardData(text: outline));
+                if (dialogContext.mounted) {
+                  Navigator.of(dialogContext).pop();
+                }
+              } on PlatformException {
+                if (dialogContext.mounted) {
+                  ScaffoldMessenger.of(dialogContext).showSnackBar(
+                    const SnackBar(content: Text('Copy failed — please try again.')),
+                  );
+                }
+              }
+            },
+            child: const Text('Copy'),
+          ),
         ],
       ),
     );
