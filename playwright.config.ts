@@ -27,7 +27,7 @@ export default defineConfig({
   webServer: {
     command: 'npx serve build/web -l 8080 -s',
     port: 8080,
-    reuseExistingServer: true,
+    reuseExistingServer: !process.env.CI,
   },
   reporter: process.env.CI
     ? [['list'], ['html', { open: 'never' }]]
