@@ -4,6 +4,10 @@ export default defineConfig({
   testDir: './e2e',
   timeout: 120_000,
   retries: process.env.CI ? 2 : 0,
+  // A committed test.only()/describe.only() would silently skip the rest of
+  // the regression suite in CI, so focused tests fail the run there.
+  // Local development keeps .only available (CI is unset).
+  forbidOnly: !!process.env.CI,
   // Clears the Firebase emulators and reseeds before every run.
   globalSetup: './e2e/global-setup.ts',
   use: {
