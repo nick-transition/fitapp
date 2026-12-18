@@ -9,6 +9,11 @@ function textResult(data: unknown, isError = false) {
   };
 }
 
+export function summarizeEntrySets(sets: unknown): string {
+  if (!Array.isArray(sets)) return 'Sets unavailable';
+  return sets.map(s => s.weight ? `${s.reps}x${s.weight}` : `${s.reps} reps`).join(', ');
+}
+
 export const sessionToolDefinitions: Tool[] = [
   {
     name: 'log_session',
@@ -402,9 +407,7 @@ export async function handleSessionTool(
             const entriesSnap = await doc.ref.collection('entries').orderBy('order').get();
             const entries = entriesSnap.docs.map(e => {
               const ed = e.data();
-              const sets = ed.sets as Array<{ reps: number; weight?: number }>;
-              const summary = sets.map(s => s.weight ? `${s.reps}x${s.weight}` : `${s.reps} reps`).join(', ');
-              return { entryId: e.id, exerciseName: ed.exerciseName, summary };
+              return { entryId: e.id, exerciseName: ed.exerciseName, summary: summarizeEntrySets(ed.sets) };
             });
             const date = data.completedAt?.toDate?.()?.toISOString() ?? data.startedAt?.toDate?.()?.toISOString() ?? null;
             return {
