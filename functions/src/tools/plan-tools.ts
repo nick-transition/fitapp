@@ -70,7 +70,12 @@ export const planToolDefinitions: Tool[] = [
   {
     name: 'list_workout_plans',
     description: 'Lists all workout plans for the user',
-    inputSchema: { type: 'object', properties: {} },
+    inputSchema: {
+      type: 'object',
+      properties: {
+        programId: { type: 'string', description: 'Optional program ID. Only return plans in this program. Omit to list all plans' },
+      },
+    },
   },
   {
     name: 'delete_workout_plan',
@@ -156,7 +161,14 @@ export async function handlePlanTool(
       }
 
       case 'list_workout_plans': {
-        const snapshot = await db.collection(`users/${userId}/plans`).get();
+        const { programId } = args as { programId?: unknown };
+        if (programId !== undefined && (typeof programId !== 'string' || programId.trim() === '')) {
+          return textResult({ error: 'programId must be a non-blank string' }, true);
+        }
+        const plansRef = db.collection(`users/${userId}/plans`);
+        const snapshot = programId === undefined
+          ? await plansRef.get()
+          : await plansRef.where('programId', '==', programId).get();
         return textResult(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() })));
       }
 
