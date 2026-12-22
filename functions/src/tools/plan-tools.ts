@@ -151,8 +151,21 @@ export async function handlePlanTool(
           createdAt: now,
           updatedAt: now,
         };
-        const ref = await db.collection(`users/${userId}/plans`).add(planData);
-        return textResult({ success: true, planId: ref.id });
+        if (programId !== undefined && (typeof programId !== 'string' || programId.trim() === '')) {
+          return textResult({ error: 'programId must be a non-blank string' }, true);
+        }
+        if (programId === undefined) {
+          const ref = await db.collection(`users/${userId}/plans`).add(planData);
+          return textResult({ success: true, planId: ref.id });
+        }
+        const programRef = db.collection(`users/${userId}/programs`).doc(programId);
+        const planRef = db.collection(`users/${userId}/plans`).doc();
+        await db.runTransaction(async (tx) => {
+          const snap = await tx.get(programRef);
+          if (!snap.exists) throw new Error('Program not found');
+          tx.set(planRef, planData);
+        });
+        return textResult({ success: true, planId: planRef.id });
       }
 
       case 'list_workout_plans': {
