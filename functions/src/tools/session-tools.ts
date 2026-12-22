@@ -1,3 +1,4 @@
+import { z } from 'zod';
 import * as admin from 'firebase-admin';
 import { FieldValue, Timestamp } from 'firebase-admin/firestore';
 import { Tool } from '@modelcontextprotocol/sdk/types.js';
@@ -198,6 +199,8 @@ export const sessionToolDefinitions: Tool[] = [
     inputSchema: {
       type: 'object',
       properties: {
+        startedFrom: { type: 'string', format: 'date-time', description: 'Inclusive start time, whole seconds with Z or UTC offset' },
+        startedBefore: { type: 'string', format: 'date-time', description: 'Exclusive start-time cutoff, whole seconds with Z or UTC offset' },
         limit: { type: 'number', description: 'Number of sessions to return (default 10, max 50)' },
       },
     },
@@ -394,7 +397,15 @@ export async function handleSessionTool(
 
       case 'list_sessions': {
         const limit = Math.min(Number(args.limit ?? 10), 50);
-        const snapshot = await sessionsRef.orderBy('startedAt', 'desc').limit(limit).get();
+        const bound = z.string().datetime({ offset: true, precision: 0 }).pipe(z.coerce.date()).optional();
+        const { startedFrom, startedBefore } = z.object({ startedFrom: bound, startedBefore: bound }).parse(args);
+        if (startedFrom && startedBefore && startedFrom >= startedBefore) {
+          return textResult({ error: 'startedFrom must precede startedBefore' }, true);
+        }
+        let query = sessionsRef.orderBy('startedAt', 'desc');
+        if (startedFrom) query = query.where('startedAt', '>=', startedFrom);
+        if (startedBefore) query = query.where('startedAt', '<', startedBefore);
+        const snapshot = await query.limit(limit).get();
 
         const sessions = await Promise.all(
           snapshot.docs.map(async (doc) => {
