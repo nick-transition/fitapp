@@ -9,6 +9,27 @@ function textResult(data: unknown, isError = false) {
   };
 }
 
+/**
+ * Total load for one entry: sum of reps x recorded weight over its sets.
+ * Returns null for incomplete data (missing, negative, unsafe, or
+ * fractional reps; missing, negative, or non-finite weights; empty or
+ * absent sets; non-finite totals) so coaches never see an understated
+ * total. Explicit zero reps or zero weight contributes zero.
+ */
+function volumeLoadOf(sets: unknown): number | null {
+  if (!Array.isArray(sets) || sets.length === 0) return null;
+  let total = 0;
+  for (const set of sets as Array<{ reps?: unknown; weight?: unknown }>) {
+    const reps = set?.reps;
+    const weight = set?.weight;
+    if (typeof reps !== 'number' || !Number.isSafeInteger(reps) || reps < 0) return null;
+    if (typeof weight !== 'number' || !Number.isFinite(weight) || weight < 0) return null;
+    total += reps * weight;
+    if (!Number.isFinite(total)) return null;
+  }
+  return total;
+}
+
 export const sessionToolDefinitions: Tool[] = [
   {
     name: 'log_session',
@@ -214,6 +235,7 @@ export const sessionToolDefinitions: Tool[] = [
         startDate: { type: 'string', description: 'Filter sessions on or after this date (ISO 8601)' },
         endDate: { type: 'string', description: 'Filter sessions on or before this date (ISO 8601)' },
         limit: { type: 'number', description: 'Max sessions to return (default 10)' },
+        includeVolume: { type: 'boolean', description: 'Include per-entry volumeLoad (sum of reps x recorded weight). Weights must use a consistent unit. Null when set data is incomplete' },
       },
       required: ['exerciseName'],
     },
@@ -420,13 +442,14 @@ export async function handleSessionTool(
       }
 
       case 'query_exercise_history': {
-        const { exerciseName, dayName: filterDay, planName: filterPlan, startDate, endDate } = args as {
+        const { exerciseName, dayName: filterDay, planName: filterPlan, startDate, endDate, includeVolume } = args as {
           exerciseName: string;
           dayName?: string;
           planName?: string;
           startDate?: string;
           endDate?: string;
           limit?: number;
+          includeVolume?: boolean;
         };
         const sessionLimit = Math.min(Number(args.limit ?? 10), 50);
         const nameLower = exerciseName.toLowerCase();
@@ -444,6 +467,7 @@ export async function handleSessionTool(
           planName: string | null;
           dayName: string | null;
           sets: Array<{ reps: number; weight?: number }>;
+          volumeLoad?: number | null;
           notes?: string;
         }> = [];
 
@@ -468,6 +492,7 @@ export async function handleSessionTool(
               planName: sd.planName ?? null,
               dayName: sd.dayName ?? null,
               sets: ed.sets,
+              ...(includeVolume ? { volumeLoad: volumeLoadOf(ed.sets) } : {}),
               ...(ed.notes ? { notes: ed.notes as string } : {}),
             });
           }
