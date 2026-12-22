@@ -9,6 +9,19 @@ function textResult(data: unknown, isError = false) {
   };
 }
 
+/**
+ * Resolve a tool `limit` argument: default 10, cap 50, and reject
+ * fractional, zero, and negative values before any Firestore reads.
+ */
+function resolveLimit(raw: unknown): number {
+  if (raw === undefined) return 10;
+  const value = Number(raw);
+  if (!Number.isInteger(value) || value <= 0) {
+    throw new Error('limit must be a positive integer');
+  }
+  return Math.min(value, 50);
+}
+
 export const sessionToolDefinitions: Tool[] = [
   {
     name: 'log_session',
@@ -198,7 +211,7 @@ export const sessionToolDefinitions: Tool[] = [
     inputSchema: {
       type: 'object',
       properties: {
-        limit: { type: 'number', description: 'Number of sessions to return (default 10, max 50)' },
+        limit: { type: 'number', description: 'Number of sessions to return (default 10, max 50). Must be a positive integer' },
       },
     },
   },
@@ -213,7 +226,7 @@ export const sessionToolDefinitions: Tool[] = [
         planName: { type: 'string', description: 'Filter by plan name' },
         startDate: { type: 'string', description: 'Filter sessions on or after this date (ISO 8601)' },
         endDate: { type: 'string', description: 'Filter sessions on or before this date (ISO 8601)' },
-        limit: { type: 'number', description: 'Max sessions to return (default 10)' },
+        limit: { type: 'number', description: 'Max sessions to return (default 10, max 50). Must be a positive integer' },
       },
       required: ['exerciseName'],
     },
@@ -393,7 +406,7 @@ export async function handleSessionTool(
       }
 
       case 'list_sessions': {
-        const limit = Math.min(Number(args.limit ?? 10), 50);
+        const limit = resolveLimit(args.limit);
         const snapshot = await sessionsRef.orderBy('startedAt', 'desc').limit(limit).get();
 
         const sessions = await Promise.all(
@@ -428,7 +441,7 @@ export async function handleSessionTool(
           endDate?: string;
           limit?: number;
         };
-        const sessionLimit = Math.min(Number(args.limit ?? 10), 50);
+        const sessionLimit = resolveLimit(args.limit);
         const nameLower = exerciseName.toLowerCase();
 
         // Build session query
