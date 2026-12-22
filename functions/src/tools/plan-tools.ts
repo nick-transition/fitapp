@@ -73,6 +73,17 @@ export const planToolDefinitions: Tool[] = [
     inputSchema: { type: 'object', properties: {} },
   },
   {
+    name: 'get_library_exercise',
+    description: 'Returns one exercise library record by ID',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        id: { type: 'string', description: 'Exercise library document ID' },
+      },
+      required: ['id'],
+    },
+  },
+  {
     name: 'delete_workout_plan',
     description: 'Deletes a workout plan',
     inputSchema: {
@@ -164,6 +175,16 @@ export async function handlePlanTool(
         const { planId } = args as { planId: string };
         const doc = await db.collection(`users/${userId}/plans`).doc(planId).get();
         if (!doc.exists) return textResult({ error: 'Plan not found' }, true);
+        return textResult({ id: doc.id, ...doc.data() });
+      }
+
+      case 'get_library_exercise': {
+        const { id } = args as { id?: unknown };
+        if (typeof id !== 'string' || id.trim() === '') {
+          return textResult({ error: 'id must be a non-blank string' }, true);
+        }
+        const doc = await db.collection('exerciseLibrary').doc(id).get();
+        if (!doc.exists) return textResult({ error: 'Exercise not found' }, true);
         return textResult({ id: doc.id, ...doc.data() });
       }
 
