@@ -1,0 +1,77 @@
+{
+  "description": "Synthetic acceptance fixtures for session-completion notifications to coaches. All IDs are invented; no real athlete data and no push provider is involved. A future delivery service must reproduce expectedRecipients and expectedNotificationCount for every case.",
+  "policy": {
+    "duplicateCompletion": "At most one notification per eligible coach and session, even when the completion event is delivered more than once.",
+    "disconnectedCoach": "A coach whose connection state is disconnected at dispatch time receives no notification for that event.",
+    "unrelatedCoach": "A coach with no connection to the completing athlete receives no notification."
+  },
+  "cases": [
+    {
+      "id": "first-completion",
+      "events": [
+        { "eventId": "evt-1", "type": "session.completed", "athleteId": "athlete-1", "sessionId": "session-1" }
+      ],
+      "coachConnections": [
+        { "coachId": "coach-1", "athleteId": "athlete-1", "connected": true }
+      ],
+      "expectedRecipients": [
+        { "coachId": "coach-1", "sessionId": "session-1" }
+      ],
+      "expectedNotificationCount": 1
+    },
+    {
+      "id": "duplicate-delivery",
+      "events": [
+        { "eventId": "evt-1", "type": "session.completed", "athleteId": "athlete-1", "sessionId": "session-1" },
+        { "eventId": "evt-2", "type": "session.completed", "athleteId": "athlete-1", "sessionId": "session-1" }
+      ],
+      "coachConnections": [
+        { "coachId": "coach-1", "athleteId": "athlete-1", "connected": true }
+      ],
+      "expectedRecipients": [
+        { "coachId": "coach-1", "sessionId": "session-1" }
+      ],
+      "expectedNotificationCount": 1
+    },
+    {
+      "id": "two-distinct-sessions",
+      "events": [
+        { "eventId": "evt-1", "type": "session.completed", "athleteId": "athlete-1", "sessionId": "session-1" },
+        { "eventId": "evt-2", "type": "session.completed", "athleteId": "athlete-1", "sessionId": "session-2" }
+      ],
+      "coachConnections": [
+        { "coachId": "coach-1", "athleteId": "athlete-1", "connected": true }
+      ],
+      "expectedRecipients": [
+        { "coachId": "coach-1", "sessionId": "session-1" },
+        { "coachId": "coach-1", "sessionId": "session-2" }
+      ],
+      "expectedNotificationCount": 2
+    },
+    {
+      "id": "unrelated-coach",
+      "events": [
+        { "eventId": "evt-1", "type": "session.completed", "athleteId": "athlete-1", "sessionId": "session-1" }
+      ],
+      "coachConnections": [
+        { "coachId": "coach-1", "athleteId": "athlete-1", "connected": true },
+        { "coachId": "coach-2", "athleteId": "athlete-2", "connected": true }
+      ],
+      "expectedRecipients": [
+        { "coachId": "coach-1", "sessionId": "session-1" }
+      ],
+      "expectedNotificationCount": 1
+    },
+    {
+      "id": "disconnected-coach",
+      "events": [
+        { "eventId": "evt-1", "type": "session.completed", "athleteId": "athlete-1", "sessionId": "session-1" }
+      ],
+      "coachConnections": [
+        { "coachId": "coach-1", "athleteId": "athlete-1", "connected": false }
+      ],
+      "expectedRecipients": [],
+      "expectedNotificationCount": 0
+    }
+  ]
+}
