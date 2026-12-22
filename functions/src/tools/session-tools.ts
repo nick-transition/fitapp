@@ -431,10 +431,33 @@ export async function handleSessionTool(
         const sessionLimit = Math.min(Number(args.limit ?? 10), 50);
         const nameLower = exerciseName.toLowerCase();
 
+        // Parse each bound once and compare instants before querying, so a
+        // reversed range errors instead of returning a valid-looking empty
+        // result. Equal instants stay inclusive on both ends.
+        let startTs: Timestamp | undefined;
+        let endTs: Timestamp | undefined;
+        if (startDate) {
+          const parsed = new Date(startDate);
+          if (Number.isNaN(parsed.getTime())) {
+            return textResult({ error: `Invalid startDate: ${startDate}` }, true);
+          }
+          startTs = Timestamp.fromDate(parsed);
+        }
+        if (endDate) {
+          const parsed = new Date(endDate);
+          if (Number.isNaN(parsed.getTime())) {
+            return textResult({ error: `Invalid endDate: ${endDate}` }, true);
+          }
+          endTs = Timestamp.fromDate(parsed);
+        }
+        if (startTs && endTs && startTs.toMillis() > endTs.toMillis()) {
+          return textResult({ error: 'startDate must be on or before endDate' }, true);
+        }
+
         // Build session query
         let query: FirebaseFirestore.Query = sessionsRef.orderBy('startedAt', 'desc');
-        if (startDate) query = query.where('startedAt', '>=', Timestamp.fromDate(new Date(startDate)));
-        if (endDate) query = query.where('startedAt', '<=', Timestamp.fromDate(new Date(endDate)));
+        if (startTs) query = query.where('startedAt', '>=', startTs);
+        if (endTs) query = query.where('startedAt', '<=', endTs);
         // Fetch more sessions than needed to allow filtering by day/plan
         const sessionSnap = await query.limit(100).get();
 
