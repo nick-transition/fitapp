@@ -267,7 +267,6 @@ export async function handleSessionTool(
         };
         const now = FieldValue.serverTimestamp();
         const sessionData: Record<string, unknown> = { startedAt: now, completedAt: now };
-        if (notes) sessionData.notes = notes;
         if (journalEntry) sessionData.journalEntry = journalEntry;
 
         const sessionRef = await sessionsRef.add(sessionData);
@@ -275,6 +274,9 @@ export async function handleSessionTool(
           exerciseName,
           sets,
           order: 0,
+          // Quick notes cue the exercise, so they belong on the entry.
+          // The session keeps journalEntry only.
+          ...(typeof notes === 'string' && notes.trim() !== '' ? { notes } : {}),
         });
         return textResult({ success: true, sessionId: sessionRef.id, exerciseName, setCount: sets.length });
       }
