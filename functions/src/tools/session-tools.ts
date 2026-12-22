@@ -199,6 +199,7 @@ export const sessionToolDefinitions: Tool[] = [
       type: 'object',
       properties: {
         limit: { type: 'number', description: 'Number of sessions to return (default 10, max 50)' },
+        includeTiming: { type: 'boolean', description: 'Include startedAt and completedAt ISO timestamps (null when absent) alongside date' },
       },
     },
   },
@@ -413,6 +414,12 @@ export async function handleSessionTool(
               planName: data.planName ?? null,
               dayName: data.dayName ?? null,
               entries,
+              ...(args.includeTiming === true
+                ? {
+                    startedAt: data.startedAt?.toDate?.()?.toISOString() ?? null,
+                    completedAt: data.completedAt?.toDate?.()?.toISOString() ?? null,
+                  }
+                : {}),
             };
           })
         );
