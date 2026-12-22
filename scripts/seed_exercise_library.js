@@ -12,7 +12,10 @@
  *   node scripts/seed_exercise_library.js --prod
  *
  * Idempotent: entries are keyed by a slug of their name, so re-running
- * updates in place rather than duplicating.
+ * updates in place rather than duplicating. Re-runs refresh catalog
+ * fields and updatedAt, and preserve existing createdBy/createdAt
+ * values (each field independently) so curator attribution survives
+ * a reseed.
  */
 
 // firebase-admin lives in functions/node_modules
@@ -156,22 +159,27 @@ async function seed() {
     }...`
   );
 
-  const batch = db.batch();
-  for (const exercise of EXERCISES) {
-    const ref = db.collection('exerciseLibrary').doc(slug(exercise.name));
-    batch.set(
-      ref,
-      {
+  await db.runTransaction(async (tx) => {
+    // Firestore transactions require all reads before all writes.
+    const snapshots = [];
+    for (const exercise of EXERCISES) {
+      const ref = db.collection('exerciseLibrary').doc(slug(exercise.name));
+      snapshots.push([exercise, ref, await tx.get(ref)]);
+    }
+    for (const [exercise, ref, snap] of snapshots) {
+      const existing = snap.exists ? snap.data() : {};
+      const data = {
         ...exercise,
         videoUrl: exercise.videoUrl || null,
-        createdBy: 'seed-script',
-        createdAt: admin.firestore.FieldValue.serverTimestamp(),
         updatedAt: admin.firestore.FieldValue.serverTimestamp(),
-      },
-      { merge: true }
-    );
-  }
-  await batch.commit();
+      };
+      if (existing.createdBy == null) data.createdBy = 'seed-script';
+      if (existing.createdAt == null) {
+        data.createdAt = admin.firestore.FieldValue.serverTimestamp();
+      }
+      tx.set(ref, data, { merge: true });
+    }
+  });
 
   console.log('Done.');
   process.exit(0);
