@@ -21,6 +21,7 @@ const toolScopeMap: Record<string, string> = {
   'delete_workout_program': 'workout:write',
   // Plan tools
   'list_workout_plans': 'workout:read',
+  'get_library_exercise': 'workout:read',
   'get_workout_plan': 'workout:read',
   'create_workout_plan': 'workout:write',
   'delete_workout_plan': 'workout:write',
