@@ -9,6 +9,56 @@ function textResult(data: unknown, isError = false) {
   };
 }
 
+/**
+ * Reject negative reps/weight across every write path before any
+ * Firestore write. Returns an error naming the offending field path
+ * (for example `entries[0].sets[1].weight`), or null when valid.
+ * Absent sets (notes-only updates) pass.
+ */
+function negativeSetValueError(sets: unknown, path: string): string | null {
+  if (sets === undefined || sets === null) return null;
+  if (!Array.isArray(sets)) return `${path} must be an array`;
+  for (let i = 0; i < sets.length; i++) {
+    const set = sets[i] as { reps?: unknown; weight?: unknown } | null;
+    const reps = set?.reps;
+    if (typeof reps === 'number' && reps < 0) return `${path}[${i}].reps must be >= 0`;
+    const weight = set?.weight;
+    if (typeof weight === 'number' && weight < 0) return `${path}[${i}].weight must be >= 0`;
+  }
+  return null;
+}
+
+function validateEntrySets(entries: unknown, basePath: string): string | null {
+  if (!Array.isArray(entries)) return null;
+  for (let i = 0; i < entries.length; i++) {
+    const err = negativeSetValueError(
+      (entries[i] as { sets?: unknown })?.sets,
+      `${basePath}[${i}].sets`,
+    );
+    if (err) return err;
+  }
+  return null;
+}
+
+/**
+ * Highest valid rep count recorded at exactly `target` weight, or null
+ * when no valid set matches. Valid means a safe-integer, nonnegative rep
+ * count; a missing weight never matches (not even target 0). An explicit
+ * zero-rep set at the target weight returns 0.
+ */
+function bestRepsAt(sets: unknown, target: number): number | null {
+  if (!Array.isArray(sets)) return null;
+  let best: number | null = null;
+  for (const set of sets as Array<{ reps?: unknown; weight?: unknown }>) {
+    const reps = set?.reps;
+    const weight = set?.weight;
+    if (typeof reps !== 'number' || !Number.isSafeInteger(reps) || reps < 0) continue;
+    if (typeof weight !== 'number' || weight !== target) continue;
+    best = best === null ? reps : Math.max(best, reps);
+  }
+  return best;
+}
+
 export const sessionToolDefinitions: Tool[] = [
   {
     name: 'log_session',
@@ -33,8 +83,8 @@ export const sessionToolDefinitions: Tool[] = [
                 items: {
                   type: 'object',
                   properties: {
-                    reps: { type: 'number' },
-                    weight: { type: 'number' },
+                    reps: { type: 'number', minimum: 0 },
+                    weight: { type: 'number', minimum: 0 },
                   },
                   required: ['reps'],
                 },
@@ -61,8 +111,8 @@ export const sessionToolDefinitions: Tool[] = [
           items: {
             type: 'object',
             properties: {
-              reps: { type: 'number' },
-              weight: { type: 'number' },
+              reps: { type: 'number', minimum: 0 },
+              weight: { type: 'number', minimum: 0 },
             },
             required: ['reps'],
           },
@@ -122,8 +172,8 @@ export const sessionToolDefinitions: Tool[] = [
                 items: {
                   type: 'object',
                   properties: {
-                    reps: { type: 'number' },
-                    weight: { type: 'number' },
+                    reps: { type: 'number', minimum: 0 },
+                    weight: { type: 'number', minimum: 0 },
                   },
                   required: ['reps'],
                 },
@@ -158,7 +208,7 @@ export const sessionToolDefinitions: Tool[] = [
                 type: 'array',
                 items: {
                   type: 'object',
-                  properties: { reps: { type: 'number' }, weight: { type: 'number' } },
+                  properties: { reps: { type: 'number', minimum: 0 }, weight: { type: 'number', minimum: 0 } },
                   required: ['reps'],
                 },
               },
@@ -179,7 +229,7 @@ export const sessionToolDefinitions: Tool[] = [
                 description: 'Replacement sets for this exercise',
                 items: {
                   type: 'object',
-                  properties: { reps: { type: 'number' }, weight: { type: 'number' } },
+                  properties: { reps: { type: 'number', minimum: 0 }, weight: { type: 'number', minimum: 0 } },
                   required: ['reps'],
                 },
               },
@@ -214,6 +264,7 @@ export const sessionToolDefinitions: Tool[] = [
         startDate: { type: 'string', description: 'Filter sessions on or after this date (ISO 8601)' },
         endDate: { type: 'string', description: 'Filter sessions on or before this date (ISO 8601)' },
         limit: { type: 'number', description: 'Max sessions to return (default 10)' },
+        targetWeight: { type: 'number', minimum: 0, description: 'Optional exact weight to report bestRepsAtTarget for, e.g. targetWeight 60 returns the most reps recorded at 60 in each match. Null when no valid set matches' },
       },
       required: ['exerciseName'],
     },
@@ -236,6 +287,8 @@ export async function handleSessionTool(
           scheduledAt?: string;
           entries: Array<{ exerciseName: string; sets: Array<{ reps: number; weight?: number }>; notes?: string }>;
         };
+        const entriesError = validateEntrySets(entries, 'entries');
+        if (entriesError) return textResult({ error: entriesError }, true);
         const now = FieldValue.serverTimestamp();
         const sessionData: Record<string, unknown> = { startedAt: now, completedAt: now };
         if (planId) sessionData.planId = planId;
@@ -265,6 +318,8 @@ export async function handleSessionTool(
           exerciseName: string; sets: Array<{ reps: number; weight?: number }>;
           notes?: string; journalEntry?: string;
         };
+        const setsError = negativeSetValueError(sets, 'sets');
+        if (setsError) return textResult({ error: setsError }, true);
         const now = FieldValue.serverTimestamp();
         const sessionData: Record<string, unknown> = { startedAt: now, completedAt: now };
         if (notes) sessionData.notes = notes;
@@ -306,6 +361,8 @@ export async function handleSessionTool(
           notes?: string; journalEntry?: string;
           entries: Array<{ exerciseName: string; sets: Array<{ reps: number; weight?: number }>; notes?: string }>;
         };
+        const entriesError = validateEntrySets(entries, 'entries');
+        if (entriesError) return textResult({ error: entriesError }, true);
         const now = FieldValue.serverTimestamp();
         const sessionData: Record<string, unknown> = { startedAt: now, completedAt: now };
         if (planId) sessionData.planId = planId;
@@ -341,6 +398,10 @@ export async function handleSessionTool(
           entriesToAdd?: Array<{ exerciseName: string; sets: Array<{ reps: number; weight?: number }>; notes?: string }>;
           entryUpdates?: Array<{ exerciseName: string; sets?: Array<{ reps: number; weight?: number }>; notes?: string }>;
         };
+        const addError = validateEntrySets(entriesToAdd, 'entriesToAdd');
+        if (addError) return textResult({ error: addError }, true);
+        const updateError = validateEntrySets(entryUpdates, 'entryUpdates');
+        if (updateError) return textResult({ error: updateError }, true);
 
         const sessionDocRef = sessionsRef.doc(sessionId);
         const sessionSnap = await sessionDocRef.get();
@@ -420,14 +481,18 @@ export async function handleSessionTool(
       }
 
       case 'query_exercise_history': {
-        const { exerciseName, dayName: filterDay, planName: filterPlan, startDate, endDate } = args as {
+        const { exerciseName, dayName: filterDay, planName: filterPlan, startDate, endDate, targetWeight } = args as {
           exerciseName: string;
           dayName?: string;
           planName?: string;
           startDate?: string;
           endDate?: string;
           limit?: number;
+          targetWeight?: number;
         };
+        if (targetWeight !== undefined && (typeof targetWeight !== 'number' || !Number.isFinite(targetWeight) || targetWeight < 0)) {
+          return textResult({ error: 'targetWeight must be a nonnegative number' }, true);
+        }
         const sessionLimit = Math.min(Number(args.limit ?? 10), 50);
         const nameLower = exerciseName.toLowerCase();
 
@@ -444,6 +509,7 @@ export async function handleSessionTool(
           planName: string | null;
           dayName: string | null;
           sets: Array<{ reps: number; weight?: number }>;
+          bestRepsAtTarget?: number | null;
           notes?: string;
         }> = [];
 
@@ -468,6 +534,9 @@ export async function handleSessionTool(
               planName: sd.planName ?? null,
               dayName: sd.dayName ?? null,
               sets: ed.sets,
+              ...(targetWeight !== undefined
+                ? { bestRepsAtTarget: bestRepsAt(ed.sets, targetWeight) }
+                : {}),
               ...(ed.notes ? { notes: ed.notes as string } : {}),
             });
           }
