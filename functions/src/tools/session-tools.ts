@@ -194,7 +194,7 @@ export const sessionToolDefinitions: Tool[] = [
   },
   {
     name: 'list_sessions',
-    description: 'Lists recent workout sessions with exercise summaries. Use this to find session IDs before calling update_session.',
+    description: 'Lists recent workout sessions with exercise summaries. Use this to find session IDs before calling update_session. Each row includes the stored programId (null when the session has no program).',
     inputSchema: {
       type: 'object',
       properties: {
@@ -412,6 +412,7 @@ export async function handleSessionTool(
               date,
               planName: data.planName ?? null,
               dayName: data.dayName ?? null,
+              programId: data.programId ?? null,
               entries,
             };
           })
