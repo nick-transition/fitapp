@@ -1,5 +1,7 @@
 # Bounties
 
+English | [简体中文](BOUNTIES.zh-CN.md)
+
 FitApp pilots a **fixed-dollar bounty program** for select roadmap items. Bounties are paid via a one-time [GitHub Sponsors](https://github.com/sponsors) sponsorship on PR merge. They are **in addition to** the [revenue-pool contribution points](CONTRIBUTING.md) — claiming a bounty does not reduce your monthly pool share.
 
 > **Trust-based, no escrow.** There's no platform holding funds. Maintainer commits publicly in the issue to pay on merge; payment happens within 48 hours of merge. If this is a blocker for you, don't claim — open an issue instead and we'll discuss.
