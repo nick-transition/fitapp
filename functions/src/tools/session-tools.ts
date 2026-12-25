@@ -214,6 +214,7 @@ export const sessionToolDefinitions: Tool[] = [
         startDate: { type: 'string', description: 'Filter sessions on or after this date (ISO 8601)' },
         endDate: { type: 'string', description: 'Filter sessions on or before this date (ISO 8601)' },
         limit: { type: 'number', description: 'Max sessions to return (default 10)' },
+        includeMatchGaps: { type: 'boolean', description: 'Include secondsSinceOlderMatch per row: whole seconds from the next older returned match start to this start. Null without an older match or a missing start time' },
       },
       required: ['exerciseName'],
     },
@@ -420,13 +421,14 @@ export async function handleSessionTool(
       }
 
       case 'query_exercise_history': {
-        const { exerciseName, dayName: filterDay, planName: filterPlan, startDate, endDate } = args as {
+        const { exerciseName, dayName: filterDay, planName: filterPlan, startDate, endDate, includeMatchGaps } = args as {
           exerciseName: string;
           dayName?: string;
           planName?: string;
           startDate?: string;
           endDate?: string;
           limit?: number;
+          includeMatchGaps?: boolean;
         };
         const sessionLimit = Math.min(Number(args.limit ?? 10), 50);
         const nameLower = exerciseName.toLowerCase();
@@ -444,8 +446,10 @@ export async function handleSessionTool(
           planName: string | null;
           dayName: string | null;
           sets: Array<{ reps: number; weight?: number }>;
+          secondsSinceOlderMatch?: number | null;
           notes?: string;
         }> = [];
+        const startedMsList: Array<number | null> = [];
 
         for (const sessionDoc of sessionSnap.docs) {
           if (results.length >= sessionLimit) break;
@@ -470,6 +474,18 @@ export async function handleSessionTool(
               sets: ed.sets,
               ...(ed.notes ? { notes: ed.notes as string } : {}),
             });
+            startedMsList.push(sd.startedAt?.toDate?.()?.getTime() ?? null);
+          }
+        }
+
+        if (includeMatchGaps === true) {
+          // Results arrive newest first. Each row's gap runs to the start
+          // of the next older returned match, whole seconds rounded down.
+          for (let i = 0; i < results.length; i++) {
+            const cur = startedMsList[i];
+            const older = startedMsList[i + 1];
+            results[i].secondsSinceOlderMatch =
+              cur != null && older != null ? Math.floor((cur - older) / 1000) : null;
           }
         }
 
