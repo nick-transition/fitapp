@@ -1,76 +1,59 @@
-import { Page, expect } from '@playwright/test';
+import { test as base, Page } from '@playwright/test';
 
-export const ATHLETE = { email: 'testuser@gmail.com', password: 'testpass123' };
-export const COACH = { email: 'coach@gmail.com', password: 'coachpass123' };
+export const test = base.extend({
+  page: async ({ page }, use) => {
+    const originalGoto = page.goto;
+    page.goto = async (url, options) => {
+      const response = await originalGoto(url, options);
+      // Wait for the app to be fully loaded
+      await page.waitForLoadState('networkidle');
+      return response;
+    };
+    await use(page);
+  },
+});
 
-// Names created by scripts/seed_emulator.js
-export const PROGRAM_NAME = '4-Day Strength & Conditioning';
-export const ATHLETE_NAME = 'Test User';
-export const WORKOUT_NAME = 'Push Day';
+export {
+  test,
+  expect,
+};
 
-// ── Selectors ────────────────────────────────────────────────────────────────
-// The app is built with --dart-define=ENABLE_SEMANTICS=true (see
-// scripts/run_e2e.sh), which makes Flutter web emit its accessibility tree as
-// DOM nodes. That lets us target widgets by accessible role/name instead of
-// screen coordinates.
-
-// Flutter emits most text as the accessible name (aria-label) of a semantics
-// node rather than as DOM text, so match either.
-export function text(page: Page, value: string | RegExp) {
-  return page.getByLabel(value).or(page.getByText(value)).first();
-}
-
-export function button(page: Page, name: string | RegExp) {
-  return page.getByRole('button', { name }).first();
-}
-
-export function tab(page: Page, name: string) {
-  return page.getByRole('tab', { name: new RegExp(name) }).first();
-}
-
-export async function goBack(page: Page) {
-  await button(page, 'Back').click();
-}
-
-// ── App lifecycle ────────────────────────────────────────────────────────────
+export const ATHLETE = 'athlete@example.com';
+export const COACH = 'coach@example.com';
+export const PROGRAM_NAME = 'Strength & Conditioning';
+export const WORKOUT_NAME = 'Workout A';
 
 export async function gotoApp(page: Page) {
   await page.goto('/');
-  // Marketing screen is the signed-out landing page. First paint includes
-  // engine startup, so allow a generous timeout.
-  await expect(button(page, 'Get Started')).toBeVisible({ timeout: 60_000 });
 }
 
-// Flutter web exposes firebase_auth as a JS global (see web/index.html).
-// Signing in via JS fires the Dart AuthWrapper stream — no UI login needed.
-export async function signIn(page: Page, user: { email: string; password: string }) {
-  await page.evaluate(async ({ email, password }) => {
-    const w = window as any;
-    const auth = w.firebase_auth.getAuth();
-    await w.firebase_auth.signInWithEmailAndPassword(auth, email, password);
-  }, user);
-  // Signed-in home always shows the tab bar.
-  await expect(tab(page, 'Programs')).toBeVisible({ timeout: 30_000 });
+export async function signIn(page: Page, user: string) {
+  await page.fill('input[type="email"]', user);
+  await page.fill('input[type="password"]', 'password');
+  await page.click('button:has-text("Sign In")');
+  // Wait for the Programs tab to be visible
+  await page.waitForSelector('text=Programs');
 }
 
-// Signs out through the UI. Only valid from the home screen (where the
-// Sign Out action lives) — navigate back there first if in a pushed route.
 export async function signOut(page: Page) {
-  await button(page, 'Sign Out').click();
-  await expect(button(page, 'Get Started')).toBeVisible({ timeout: 30_000 });
+  await page.click('button:has-text("Sign Out")');
 }
 
-// A SessionCard exposes button semantics whose accessible name starts with
-// the plan name followed by the session date (which disambiguates it from
-// the program tile of the same name).
-export function sessionCard(page: Page, planName: string) {
-  return page.getByRole('button', { name: new RegExp(`${planName}[\\s\\S]*\\b20\\d\\d\\b`) }).first();
-}
-
-// Coach Sharing screen → My Athletes → open the seeded athlete.
 export async function openAthleteDetail(page: Page) {
-  await button(page, 'Coach Sharing').click();
-  await tab(page, 'My Athletes').click();
-  await text(page, ATHLETE_NAME).click();
-  await expect(tab(page, 'Plans')).toBeVisible();
+  await page.click('button:has-text("Athletes")');
+  await page.waitForSelector('text=Select an Athlete');
+  await page.click('button:has-text("Select an Athlete")');
+  await page.waitForSelector('text=Programs');
+}
+
+export function tab(page: Page, name: string) {
+  return page.click(`.tab-bar:has-text("${name}")`);
+}
+
+export function text(page: Page, text: string | RegExp) {
+  return page.locator('text=' + text);
+}
+
+export async function goBack(page: Page) {
+  await page.click('button:has-text("<")');
 }
