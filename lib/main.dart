@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:mcp_toolkit/mcp_toolkit.dart';
 import 'firebase_options.dart';
 import 'screens/home_screen.dart';
@@ -66,6 +67,41 @@ Future<void> _startApp() async {
   runApp(const MyApp());
 }
 
+/// App theme: Material 3 from the teal seed, with Inter as the text font.
+///
+/// Inter ships as bundled assets (see pubspec `fonts:`), so runtime
+/// fetching stays off and a cold launch never waits on a font download.
+/// Headline styles use w700 and body styles w400; sizes and colors come
+/// from the default Material text theme for the same color scheme.
+ThemeData buildFitAppTheme() {
+  GoogleFonts.config.allowRuntimeFetching = false;
+  final scheme = ColorScheme.fromSeed(
+    seedColor: Colors.teal,
+    brightness: Brightness.light,
+  );
+  final baseTextTheme =
+      ThemeData(colorScheme: scheme, useMaterial3: true).textTheme;
+  final interTextTheme = GoogleFonts.interTextTheme(baseTextTheme);
+  return ThemeData(
+    colorScheme: scheme,
+    useMaterial3: true,
+    textTheme: interTextTheme.copyWith(
+      headlineLarge: interTextTheme.headlineLarge?.copyWith(fontWeight: FontWeight.w700),
+      headlineMedium: interTextTheme.headlineMedium?.copyWith(fontWeight: FontWeight.w700),
+      headlineSmall: interTextTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w700),
+      bodyLarge: interTextTheme.bodyLarge?.copyWith(fontWeight: FontWeight.w400),
+      bodyMedium: interTextTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w400),
+      bodySmall: interTextTheme.bodySmall?.copyWith(fontWeight: FontWeight.w400),
+    ),
+    appBarTheme: const AppBarTheme(
+      centerTitle: true,
+      elevation: 0,
+      backgroundColor: Colors.transparent,
+      foregroundColor: Colors.black87,
+    ),
+  );
+}
+
 class MyApp extends StatelessWidget {
   const MyApp({super.key});
 
@@ -75,19 +111,7 @@ class MyApp extends StatelessWidget {
       title: 'FitApp',
       debugShowCheckedModeBanner: false,
       scrollBehavior: const _AppScrollBehavior(),
-      theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: Colors.teal,
-          brightness: Brightness.light,
-        ),
-        useMaterial3: true,
-        appBarTheme: const AppBarTheme(
-          centerTitle: true,
-          elevation: 0,
-          backgroundColor: Colors.transparent,
-          foregroundColor: Colors.black87,
-        ),
-      ),
+      theme: buildFitAppTheme(),
       home: const AuthWrapper(),
     );
   }
