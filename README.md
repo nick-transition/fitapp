@@ -4,6 +4,8 @@
 [![Deploy](https://github.com/nick-transition/fitapp/actions/workflows/deploy.yml/badge.svg)](https://github.com/nick-transition/fitapp/actions/workflows/deploy.yml)
 [![E2E Tests](https://github.com/nick-transition/fitapp/actions/workflows/e2e.yml/badge.svg)](https://github.com/nick-transition/fitapp/actions/workflows/e2e.yml)
 
+English | [Bahasa Indonesia](README.id.md)
+
 A fitness coaching platform that connects athletes and coaches through structured workout programs, session tracking, and inline video references. Built with Flutter and Firebase as a protocol-style open source project where contributors earn from the revenue pool.
 
 **[Live App](https://fitapp.web.app)** | **[Contributing](CONTRIBUTING.md)** | **[Open Source Model](https://fitapp.web.app/open-source)**
