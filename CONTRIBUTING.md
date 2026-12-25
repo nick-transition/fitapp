@@ -1,5 +1,7 @@
 # Contributing to FitApp
 
+English | [简体中文](CONTRIBUTING.zh-CN.md)
+
 Thank you for your interest in contributing to FitApp! This project is built as a protocol-style open source company where contributors earn from the revenue pool.
 
 ## Bounties
