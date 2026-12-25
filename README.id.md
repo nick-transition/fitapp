@@ -2,119 +2,126 @@
 
 [English](README.md) | Bahasa Indonesia
 
-Aplikasi pelacakan kebugaran yang dibangun dengan Flutter dan Firebase, dirancang untuk pengguna maupun pelatih (coach). Lacak program latihan, catat sesi, pantau progres, dan bagikan program dengan pelatih Anda.
+[![CI](https://github.com/nick-transition/fitapp/actions/workflows/ci.yml/badge.svg)](https://github.com/nick-transition/fitapp/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![Flutter](https://img.shields.io/badge/Flutter-3.x-02569B?logo=flutter)](https://flutter.dev)
+[![Firebase](https://img.shields.io/badge/Firebase-FFCA28?logo=firebase&logoColor=black)](https://firebase.google.com)
+
+Aplikasi pelacakan kebugaran yang dibangun dengan **Flutter** dan **Firebase** — program latihan, pencatatan sesi, berbagi program dengan pelatih (coach), dan referensi latihan dari YouTube. Berjalan di Android, iOS, dan Web dari satu basis kode (codebase).
+
+## Tangkapan Layar
+
+| Dasbor | Program | Sesi |
+|---|---|---|
+| ![Dasbor](screenshots/dashboard.png) | ![Program](screenshots/programs.png) | ![Sesi](screenshots/session.png) |
 
 ## Fitur
 
-### Untuk Pengguna
-- **Program Latihan** — Buat dan kelola program latihan terstruktur dengan hari, latihan, set, repetisi, dan beban
-- **Pelacakan Sesi** — Catat setiap sesi latihan dengan beban, repetisi, RPE, dan catatan yang sebenarnya; status set dihitung secara otomatis
-- **Katalog Latihan** — Jelajahi katalog latihan global yang dikurasi, lengkap dengan video referensi YouTube untuk setiap gerakan
-- **Lacak Progres** — Lihat riwayat sesi dan lacak progres kekuatan Anda dari waktu ke waktu
-- **Latihan Kustom** — Buat latihan Anda sendiri selain yang ada di katalog global
+### Untuk atlet
+- **Program latihan** — buat program terstruktur dengan hari, latihan, set, repetisi, dan beban target
+- **Pencatatan sesi** — catat beban/repetisi/RPE yang sebenarnya untuk setiap set; status set (selesai/gagal) dihitung secara otomatis
+- **Katalog latihan** — katalog global yang dikurasi dengan tautan video YouTube untuk setiap gerakan, ditambah latihan kustom Anda sendiri
+- **Progres** — riwayat sesi dan grafik kekuatan dari waktu ke waktu (`fl_chart`)
 
-### Untuk Pelatih
-- **Bagikan Program** — Bagikan program latihan kepada klien berdasarkan nama pengguna (username)
-- **Tetapkan Program** — Klien dapat menerima program yang dibagikan dan mulai melacaknya
-- **Kelola Klien** — Lihat dan kelola daftar klien Anda
+### Untuk pelatih
+- **Berbagi program** — bagikan program kepada klien berdasarkan nama pengguna (username); klien menerima dan mulai melacaknya
+- **Manajemen klien** — kelola daftar klien dan lihat program yang telah Anda tetapkan
 
 ## Teknologi yang Digunakan
 
-- **Flutter** — Framework UI lintas platform (iOS, Android, Web, Desktop)
-- **Firebase Auth** — Autentikasi email/kata sandi
-- **Cloud Firestore** — Basis data NoSQL real-time untuk program, sesi, dan data pengguna
-- **Firebase Storage** — Penyimpanan berkas untuk aset pengguna
-- **Provider** — Manajemen state
-- **GoRouter** — Navigasi deklaratif
-- **fl_chart** — Visualisasi progres
+| Lapisan | Pilihan |
+|---|---|
+| UI | Flutter (Material 3), `provider` untuk manajemen state, `go_router` untuk navigasi |
+| Autentikasi | Firebase Auth (email/kata sandi) |
+| Basis data | Cloud Firestore (aturan keamanan per pengguna di `firestore.rules`) |
+| Penyimpanan | Firebase Storage (`storage.rules`) |
+| Grafik | `fl_chart` |
 
-## Memulai
+## Mulai Cepat
 
 ### Prasyarat
+- Flutter SDK 3.x (`flutter --version`)
+- Proyek Firebase dengan **Authentication (Email/Password)**, **Cloud Firestore**, dan **Storage** yang telah diaktifkan
 
-- Flutter SDK (3.x atau yang lebih baru)
-- Proyek Firebase dengan Auth, Firestore, dan Storage yang telah diaktifkan
-
-### Pengaturan
-
-1. Klon repositori ini
-   ```bash
-   git clone https://github.com/nick-transition/fitapp.git
-   cd fitapp
-   ```
-
-2. Pasang dependensi
-   ```bash
-   flutter pub get
-   ```
-
-3. Konfigurasikan Firebase
-   - Buat proyek di [Firebase Console](https://console.firebase.google.com/)
-   - Aktifkan **Email/Password** di Authentication
-   - Buat basis data **Cloud Firestore**
-   - Aktifkan **Firebase Storage**
-   - Jalankan `flutterfire configure` untuk membuat berkas `lib/firebase_options.dart` Anda, atau salin `lib/firebase_options.dart.example` ke `lib/firebase_options.dart` dan isi dengan konfigurasi proyek Anda sendiri (lihat [docs/firebase-setup.md](docs/firebase-setup.md) untuk panduan lengkapnya)
-
-4. Deploy aturan keamanan Firestore
-   ```bash
-   firebase deploy --only firestore:rules,storage
-   ```
-
-5. Jalankan aplikasi
-   ```bash
-   flutter run
-   ```
-
-### Menjalankan di Web
-
+### 1. Klon dan pasang
 ```bash
-flutter run -d chrome
+git clone https://github.com/nick-transition/fitapp.git
+cd fitapp
+flutter pub get
 ```
 
-### Membangun untuk Rilis
+### 2. Pengaturan Firebase
+Berkas `lib/firebase_options.dart` **tidak** disertakan di repositori ini (berkas tersebut berisi kunci API per proyek). Buat berkas itu untuk proyek Anda sendiri:
 
 ```bash
-# Android
-flutter build apk --release
+# install the FlutterFire CLI once
+dart pub global activate flutterfire_cli
 
-# iOS
-flutter build ios --release
-
-# Web
-flutter build web --release
+# generate lib/firebase_options.dart for your Firebase project
+flutterfire configure
 ```
+
+Atau salin templatnya dan isi secara manual:
+```bash
+cp lib/firebase_options.dart.example lib/firebase_options.dart
+```
+
+Panduan lengkap, termasuk aturan keamanan Firestore/Storage dan konfigurasi platform: **[docs/firebase-setup.md](docs/firebase-setup.md)**.
+
+> [!NOTE]
+> Kunci API Firebase untuk aplikasi klien bukanlah rahasia dengan sendirinya — keamanan diberlakukan oleh aturan Firestore/Storage. Namun, kami tetap tidak menyertakan konfigurasi proyek di repositori agar setiap orang dapat menjalankan aplikasi ini dengan backend mereka sendiri.
+
+### 3. Mengisi data contoh (seeding)
+Akun pengujian dan data contoh dibuat dengan skrip seed (lihat [docs/firebase-setup.md](docs/firebase-setup.md#seed-sample-data)):
+```bash
+node scripts/seed_test_data.js
+```
+
+### 4. Menjalankan
+```bash
+flutter run              # connected device / emulator
+flutter run -d chrome    # web
+```
+
+### Akun pengujian
+Setelah seeding, Anda dapat masuk dengan:
+
+| Peran | Email | Kata Sandi |
+|---|---|---|
+| Atlet | `athlete@test.com` | `test1234` |
+| Pelatih | `coach@test.com` | `test1234` |
 
 ## Struktur Proyek
 
 ```
 lib/
-├── models/          # Data models (User, Program, Exercise, Session)
-├── services/        # Firebase services (Auth, Firestore)
-├── providers/       # State management (Provider)
-├── screens/         # UI screens
-│   ├── auth/        # Login, register
-│   ├── home/        # Dashboard
-│   ├── programs/    # Program list, detail, editor
-│   ├── session/     # Workout session tracking
-│   ├── exercises/   # Exercise catalog
-│   └── coach/       # Coach features
-├── widgets/         # Reusable UI components
-├── theme/           # App theming
-└── utils/           # Helpers and constants
+├── models/       # User, Program, Exercise, Session
+├── services/     # Firebase Auth + Firestore access
+├── providers/    # State management (Provider)
+├── screens/      # auth, home, programs, session, exercises, coach
+├── widgets/      # Reusable UI components
+├── theme/        # App theming
+└── utils/        # Helpers and constants
+docs/             # Setup guides
+scripts/          # Seed / maintenance scripts
 ```
 
 ## Model Data
 
-- **Users** — Profil, nama pengguna (username), daftar klien pelatih
-- **Programs** — Program latihan dengan struktur hari/latihan/set yang tertanam di dalamnya
-- **Sessions** — Sesi yang dicatat dengan set yang sebenarnya, yang terhubung ke program dan hari
-- **Exercises** — Katalog global (hanya-baca) + latihan kustom per pengguna
-- **SharedPrograms** — Program yang dibagikan dari pelatih ke klien
+- **Users** — profil, nama pengguna (username), daftar klien pelatih
+- **Programs** — struktur hari/latihan/set yang tertanam di dalamnya
+- **Sessions** — set yang sebenarnya telah dicatat, terhubung ke program + hari
+- **Exercises** — katalog global (hanya-baca) + latihan kustom per pengguna
+- **SharedPrograms** — penetapan program dari pelatih ke klien
 
-## Berkontribusi
+## Bounty & Berkontribusi
 
-Kontribusi sangat diterima! Lihat [CONTRIBUTING.md](CONTRIBUTING.md) untuk panduan memulai, dan [BOUNTIES.md](BOUNTIES.md) untuk daftar issue berbayar (paid bounty issues) yang sedang terbuka.
+Kontribusi sangat diterima — dan banyak di antaranya **berbayar**. Lihat:
+
+- **[BOUNTIES.md](BOUNTIES.md)** — daftar issue berbayar (paid bounty issues) yang sedang terbuka dan cara mengklaimnya
+- **[CONTRIBUTING.md](CONTRIBUTING.md)** — pengaturan pengembangan, konvensi commit, dan panduan PR
+- **[CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md)**
 
 ## Lisensi
 
-Proyek ini dilisensikan di bawah [MIT License](LICENSE).
+[MIT](LICENSE)
