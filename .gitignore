@@ -38,3 +38,4 @@ Thumbs.db
 
 # Local emulator secrets
 functions/.secret.local
+.aider*
